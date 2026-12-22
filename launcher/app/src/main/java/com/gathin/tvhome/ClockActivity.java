@@ -7,9 +7,8 @@ import android.view.MotionEvent;
 import android.view.View;
 
 /**
- * The clock screensaver shown by Home itself after home_idle_clock_minutes without input. Some TVs' own
- * screens (CVTE's live TV) do not keep the screen on, so the system screensaver would cut into programmes;
- * this one only ever starts from Home. Any key returns to Home.
+ * The dashboard shown by Home itself after home_idle_clock_minutes without input, matching the
+ * system screensaver. It only ever starts from Home; any key returns to Home.
  */
 public class ClockActivity extends Activity {
     @Override
@@ -18,18 +17,16 @@ public class ClockActivity extends Activity {
     }
 
 
-    private ClockScene scene;
+    private DashboardScene scene;
 
     @Override
     @SuppressWarnings("deprecation")
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        setContentView(R.layout.dream_clock);
-        ClockFormat.apply(getWindow().getDecorView(), Config.load(this).clockFormat);
+        setContentView(R.layout.dream_dashboard);
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN
                 | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE);
-        scene = new ClockScene(getWindow().getDecorView());
-        scene.useHomeWallpaper(this);
+        scene = new DashboardScene(getWindow().getDecorView());
     }
 
     @Override

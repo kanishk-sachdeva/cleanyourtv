@@ -160,4 +160,12 @@
     <string name="clock_format_system">System</string>
     <string name="clock_format_12">12-hour</string>
     <string name="clock_format_24">24-hour</string>
+    <string name="recent_pill">Recent</string>
+    <string name="recent_title">Continue watching</string>
+    <string name="recent_loading">Loading…</string>
+    <string name="recent_empty">Nothing to continue yet.</string>
+    <string name="quick_bluetooth">Bluetooth</string>
+    <string name="quick_sound">Sound</string>
+    <string name="quick_device">Device info</string>
+    <string name="recent_subtitle">Tap OK to resume</string>
 </resources>

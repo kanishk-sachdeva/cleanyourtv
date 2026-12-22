@@ -144,6 +144,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private AppAdapter adapter;
     private RecyclerView grid;
     private FrameLayout root;
+    private HomePreviewShelf previewShelf;
     private WallpaperPlayer wallpaperPlayer;
     private GlassView glass;
     private View ambient;
@@ -171,6 +172,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     /** Softened artwork per app (HeroArt, about 5 KB each), made the first time its dock tile is focused. */
     private final Map<String, Bitmap> heroArtCache = new HashMap<>();
     /** The app whose artwork heroArt shows, so focusing it again only fades it back in. */
+    private final Map<Integer,Integer> legacyPreviewVisibility = new HashMap<>();
+    private boolean legacyHidden;
     private String heroArtKey;
     /** The focus glow's colour while the cinematic shelf tints it, 0 for plain white glass. */
     private int glassAccent;
@@ -222,6 +225,12 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     /** vpn_pill: the VPN shown as its own pill (btnVpn) instead of a badge in the network pill. Off with top_menu. */
     private boolean vpnPill;
     private TextView btnVpn;
+    /** Top-bar Recent pill: opens the Continue watching list. */
+    private TextView btnContinue;
+    private Dialog continueDialog;
+    private PosterLoader continuePopupLoader;
+    private java.util.concurrent.ExecutorService continuePopupExecutor;
+    private int continuePopupGeneration;
     /** The VpnBadge pill state btnVpn shows, so a refresh that changes nothing does not restyle it. */
     private int vpnPillState = VpnBadge.PILL_HIDDEN;
     /** icon_only_vpn: the VPN pill is a round lock button; off, it keeps the plain glass look saved here. */
@@ -519,6 +528,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         coocaaSources = cfg.coocaaSources;
 
         root = findViewById(R.id.root);
+        previewShelf = new HomePreviewShelf(this, root, density);
         root.setBackgroundColor(cfg.backgroundColor);
         // root fills the window with an opaque colour (Config keeps background_color opaque), so the window's own
         // black under it is a second full-screen fill on every frame for nothing. The starting window still uses
@@ -847,6 +857,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         btnInputs = findViewById(R.id.btnInputs);
         View btnSettings = findViewById(R.id.btnSettings);
         btnInputs.setOnClickListener(v -> showInputs());
+        btnContinue = findViewById(R.id.btnContinue);
+        btnContinue.setOnClickListener(v -> showContinuePopup());
         btnWifi.setOnClickListener(v -> openNetworkPill());
         btnVpn.setOnClickListener(v -> openVpnPill());
         btnWifi.setOnLongClickListener(v -> {
@@ -943,6 +955,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             return keyCode == KeyEvent.KEYCODE_DPAD_RIGHT && v.getId() == rightButton;
         };
         btnInputs.setOnKeyListener(pillKeys);
+        btnContinue.setOnKeyListener(pillKeys);
         btnWifi.setOnKeyListener(pillKeys);
         btnVpn.setOnKeyListener(pillKeys);
         btnSettings.setOnKeyListener(pillKeys);
@@ -950,7 +963,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         btnLibraryTop.setOnKeyListener(pillKeys);
         for (View button : topAppButtons) button.setOnKeyListener(pillKeys);
         if (advancedEffects) {
-            List<View> pills = new ArrayList<>(Arrays.asList(btnInputs, btnWifi, btnVpn, btnReorder, btnLibraryTop, btnSettings));
+            List<View> pills = new ArrayList<>(Arrays.asList(btnInputs, btnContinue, btnWifi, btnVpn, btnReorder, btnLibraryTop, btnSettings));
             pills.addAll(topAppButtons);
             for (View button : pills) {
                 button.setOnFocusChangeListener((view, focused) -> view.animate()
@@ -1122,6 +1135,145 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         clockRefresh.start();   // with timeReceiver: while Home is visible, paused or not
         tileRefresh.onStart();
     }
+
+
+    /** Opens the Continue watching list under the top bar (Watch Next + local media-session history). */
+    private void showContinuePopup() {
+        if (continueDialog != null && continueDialog.isShowing()) continueDialog.dismiss();
+        if (continuePopupLoader != null) continuePopupLoader.shutdown();
+        continuePopupLoader = new PosterLoader(this, 16);
+        final View panel = getLayoutInflater().inflate(R.layout.continue_popup, null);
+        final LinearLayout rows = panel.findViewById(R.id.recentRows);
+        final int gen = ++continuePopupGeneration;
+        final Dialog dialog = new Dialog(this);
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        dialog.setContentView(panel);
+        Window w = dialog.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            w.setLayout((int) (580 * density), ViewGroup.LayoutParams.WRAP_CONTENT);
+            w.setGravity(Gravity.TOP | Gravity.END);
+            android.view.WindowManager.LayoutParams lp = w.getAttributes();
+            lp.x = (int) (28 * density);
+            lp.y = (int) (58 * density);
+            lp.dimAmount = 0.45f;
+            w.setAttributes(lp);
+            w.addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+        }
+        TextView loading = new TextView(this);
+        loading.setText(R.string.recent_loading);
+        loading.setTextColor(0xCCFFFFFF);
+        loading.setTextSize(14f);
+        loading.setPadding((int) (8 * density), (int) (8 * density), 0, (int) (8 * density));
+        rows.addView(loading);
+        continueDialog = dialog;
+        dialog.setOnDismissListener(d -> {
+            if (continuePopupLoader != null) { continuePopupLoader.shutdown(); continuePopupLoader = null; }
+        });
+        dialog.show();
+        if (continuePopupExecutor == null) continuePopupExecutor = java.util.concurrent.Executors.newSingleThreadExecutor();
+        continuePopupExecutor.execute(() -> {
+            List<WatchNextItem> watchNext = null;
+            try {
+                watchNext = new WatchNextRepository(getApplicationContext()).query();
+            } catch (RuntimeException ignored) {
+                // No READ_TV_LISTINGS permission or provider error: history-only still works.
+            }
+            List<WatchNextItem> items = ContinueHistory.merge(getApplicationContext(), watchNext,
+                    System.currentTimeMillis());
+            handler.post(() -> {
+                if (gen != continuePopupGeneration || !dialog.isShowing()) return;
+                fillContinuePopup(rows, items);
+            });
+        });
+    }
+
+    private void fillContinuePopup(LinearLayout rows, List<WatchNextItem> items) {
+        rows.removeAllViews();
+        if (items == null || items.isEmpty()) {
+            TextView empty = new TextView(this);
+            empty.setText(R.string.recent_empty);
+            empty.setTextColor(0xCCFFFFFF);
+            empty.setTextSize(14f);
+            empty.setPadding((int) (8 * density), (int) (8 * density), 0, (int) (8 * density));
+            rows.addView(empty);
+            return;
+        }
+        final float densityLocal = density;
+        View first = null;
+        for (WatchNextItem item : items) {
+            View row = getLayoutInflater().inflate(R.layout.continue_popup_row, rows, false);
+            TextView title = row.findViewById(R.id.recentTitle);
+            TextView app = row.findViewById(R.id.recentApp);
+            ImageView poster = row.findViewById(R.id.recentPoster);
+            title.setText(item.displayTitle());
+            app.setText(item.applicationLabel == null ? item.packageName : item.applicationLabel);
+            poster.setImageDrawable(null);
+            poster.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            poster.setPadding(0, 0, 0, 0);
+            if (item.posterArtUri != null && !item.posterArtUri.trim().isEmpty()) {
+                continuePopupLoader.load(item.posterArtUri, poster);
+            } else {
+                try {
+                    Drawable icon = getPackageManager().getApplicationIcon(item.packageName);
+                    if (icon != null) {
+                        poster.setPadding((int) (38 * densityLocal), (int) (9 * densityLocal),
+                                (int) (38 * densityLocal), (int) (9 * densityLocal));
+                        poster.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                        poster.setImageDrawable(icon);
+                    }
+                } catch (Exception ignored) { }
+            }
+            row.setOnClickListener(v -> {
+                if (continueDialog != null) continueDialog.dismiss();
+                launchContinueItem(item);
+            });
+            rows.addView(row);
+            if (first == null) first = row;
+        }
+        if (first != null) first.requestFocus();
+    }
+
+    private void launchContinueItem(WatchNextItem item) {
+        String pkg = item == null ? null : item.packageName;
+        if (pkg == null || !pkg.matches("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+")) {
+            Toast.makeText(this, "Can't open this title", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        try {
+            Intent safe = null;
+            String raw = item.intentUri;
+            if (raw != null && !raw.trim().isEmpty()) {
+                Uri data;
+                if (raw.regionMatches(true, 0, "intent:", 0, 7)) data = Intent.parseUri(raw, Intent.URI_INTENT_SCHEME).getData();
+                else data = Uri.parse(raw);
+                String scheme = data == null ? null : data.getScheme();
+                if (data != null && scheme != null && SAFE_CONTINUE_SCHEMES.contains(scheme.toLowerCase(Locale.ROOT))) {
+                    Intent candidate = new Intent(Intent.ACTION_VIEW, data).setPackage(pkg)
+                            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                    ResolveInfo ri = getPackageManager().resolveActivity(candidate, 0);
+                    if (ri != null && ri.activityInfo != null && pkg.equals(ri.activityInfo.packageName)) safe = candidate;
+                }
+            }
+            // History rows (no deep link) for YouTube open a search for the title.
+            if (safe == null && (pkg.equals("com.google.android.youtube.tv")
+                    || pkg.equals("com.google.android.youtube") || pkg.equals("com.google.android.youtube.tvkids"))
+                    && item.title != null && !item.title.trim().isEmpty()) {
+                Uri search = Uri.parse("https://www.youtube.com/results?search_query="
+                        + Uri.encode(item.displayTitle()));
+                Intent candidate = new Intent(Intent.ACTION_VIEW, search).setPackage(pkg)
+                        .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                if (getPackageManager().resolveActivity(candidate, 0) != null) safe = candidate;
+            }
+            if (safe != null) { startActivity(safe); return; }
+            Intent fallback = getPackageManager().getLaunchIntentForPackage(pkg);
+            if (fallback != null) { fallback.setPackage(pkg); startActivity(fallback); return; }
+        } catch (Exception ignored) { }
+        Toast.makeText(this, "Can't open this title", Toast.LENGTH_SHORT).show();
+    }
+
+    private static final Set<String> SAFE_CONTINUE_SCHEMES = new HashSet<>(Arrays.asList(
+            "http", "https", "intent", "youtube", "vnd.youtube"));
 
     @Override
     protected void onResume() {
@@ -1345,6 +1497,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         super.onPause();
         resumed = false;
         inFront = false;
+        previewShelf.hide();
         // No UP reaches a paused Home, so a vendor-key hold it saw go down would still open its app later.
         // Only Home's own share is dropped: a key service that saw the same DOWN keeps its hold.
         RemoteKeys.release(this);
@@ -1439,6 +1592,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        previewShelf.release();
         ViewTreeObserver tree = getWindow().getDecorView().getViewTreeObserver();
         if (tree.isAlive()) tree.removeOnGlobalFocusChangeListener(glassFocusListener);
         RemoteKeys.release(this);
@@ -1459,6 +1613,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             cm.unregisterNetworkCallback(networkCallback);
             cm.unregisterNetworkCallback(vpnCallback);
         }
+        if (continueDialog != null) { continueDialog.dismiss(); continueDialog = null; }
+        if (continuePopupExecutor != null) { continuePopupExecutor.shutdownNow(); continuePopupExecutor = null; }
+        if (continuePopupLoader != null) { continuePopupLoader.shutdown(); continuePopupLoader = null; }
     }
 
     /**
@@ -1506,6 +1663,25 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 homeHoldAppKeys.get(event.getKeyCode()))) return true;
         if (handleSettingsKey(event)) return true;
         if (holdOk(event)) return true;
+        if (previewShelf.isGridMode() && (event.getKeyCode() == KeyEvent.KEYCODE_BACK
+                || event.getKeyCode() == KeyEvent.KEYCODE_ESCAPE)) {
+            if (event.getAction() == KeyEvent.ACTION_UP) {
+                previewShelf.returnPreview();
+                previewShelf.focusFirstCard();
+            }
+            return true;
+        }
+        if (previewShelf.isShowing()) {
+            if (previewShelf.handleKey(event)) return true;
+            int code = event.getKeyCode();
+            boolean down = event.getAction() == KeyEvent.ACTION_DOWN;
+            if (previewShelf.isFocusInside()) {
+                if (code == KeyEvent.KEYCODE_DPAD_DOWN) {
+                    if (down) { previewShelf.enterGrid(); focusTile(Math.max(0, previewShelf.gridPositionForLastTile())); }
+                    return true;
+                }
+            }
+        }
         if (tileMenuEnabled && !reordering && openPopup == null && cardPrompt == null
                 && event.getKeyCode() == KeyEvent.KEYCODE_MENU) {
             int position = focusedTilePosition();
@@ -1561,6 +1737,21 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             return true;
         }
         return super.dispatchKeyEvent(event);   // arrows navigate; OK on a top-bar pill works as usual
+    }
+
+    int previewDockCount() { return adapter == null ? 0 : Math.min(adapter.dockFilled(), Math.min(COLUMNS, adapter.movableCount())); }
+    int previewDockPositionAt(int slot) { return adapter == null ? -1 : adapter.focusablePosition(Math.max(0, Math.min(slot, previewDockCount()-1))); }
+    int previewDockPositionForPackage(String pkg) { if(adapter==null||pkg==null)return 0; for(int i=0;i<previewDockCount();i++){int p=previewDockPositionAt(i);if(pkg.equals(adapter.packageAt(p)))return p;} return 0; }
+    int previewAmbientColorAt(int position) { return adapter == null ? 0 : adapter.ambientColorAt(Math.max(0, Math.min(position, adapter.appCount()-1))); }
+    boolean previewAnimationsEnabled() { return animations && !reducedMotion; }
+    int previewAppCount() { return adapter == null ? 0 : adapter.appCount(); }
+    String previewAppPackageAt(int position) { return adapter.packageAt(position); }
+    String previewAppLabelAt(int position) { return adapter.labelAt(position); }
+    void previewFocusDock(int position) {
+        if (adapter == null || adapter.appCount() == 0) return;
+        int p = Math.max(0, Math.min(position, adapter.appCount() - 1));
+        lastFocused = p; lastFocusedKey = adapter.keyAt(p);
+        if (!previewShelf.isGridMode()) previewShelf.showForApp(adapter.packageAt(p), adapter.labelAt(p), 0);
     }
 
     /** Adapter position of the focused tile, or -1 when focus is not on a tile. */
@@ -1936,7 +2127,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         }
         View item = (View) card.getParent();
         if (dockRow && (singleRow || position < COLUMNS)) {
-            // Dock: park it at the bottom of the screen and show the top shelf for this app. In a single row
+            previewShelf.rememberTile(position);
             // every tile is in the dock's row, which never scrolls vertically.
             int decoratedTop = item.getTop() - (int) (6 * density);
             int dy = decoratedTop - grid.getPaddingTop();
@@ -1948,8 +2139,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 else grid.smoothScrollBy(0, dy);
             }
             showHero(position, scroll ? r.top - dy : r.top);
+            if (!previewShelf.isGridMode()) previewShelf.showForApp(adapter.packageAt(position), adapter.labelAt(position), scroll ? r.top - dy : r.top);
         } else {
-            // Below the dock (or in a plain grid) the glow follows the tile without the big name; letting it
+            previewShelf.hide();
             // fade out left the grid on plain black.
             showGlowOnly(position);
             // Scroll just enough so the whole glass (not only the tile) is visible.
@@ -1981,6 +2173,44 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     }
 
     // ---- top shelf -------------------------------------------------------------------------------
+
+    private void setLegacyPreviewHidden(boolean hidden) {
+        if (hidden == legacyHidden) return;
+        int[] ids={R.id.sky,R.id.heroArt,R.id.ambient,R.id.racePanel,R.id.heroScrim,R.id.hero,R.id.greeting,R.id.clock,R.id.ampm,R.id.clockDivider,R.id.date,R.id.shamsiDate,R.id.lunarDate,R.id.stats,R.id.topButtons,R.id.glass};
+        if(hidden){legacyPreviewVisibility.clear();for(int id:ids){View v=findViewById(id);if(v!=null){legacyPreviewVisibility.put(id,v.getVisibility());v.setVisibility(View.INVISIBLE);}}}
+        else {for(int id:ids){View v=findViewById(id);Integer old=legacyPreviewVisibility.get(id);if(v!=null&&old!=null)v.setVisibility(old);}legacyPreviewVisibility.clear();}
+        legacyHidden=hidden;
+    }
+
+    void suppressPreviewHero(boolean suppress) {
+        setLegacyPreviewHidden(suppress);
+        if (wallpaperPlayer != null) wallpaperPlayer.setPreviewMode(suppress);
+        if (hero == null) return;
+        if (suppress) {
+            // Keep showHero's pending fill/end action alive while the hero is covered. This is
+            // important when a dock move is immediately followed by an app with no previews.
+            hero.setAlpha(0f);
+            hero.setVisibility(View.INVISIBLE);
+        } else {
+            hero.setVisibility(View.VISIBLE);
+            hero.setAlpha(1f);
+        }
+    }
+
+    /** Re-runs the normal hero path for the currently focused dock tile after a shelf disappears. */
+    void restorePreviewHero() {
+        setLegacyPreviewHidden(false);
+        if (wallpaperPlayer != null) wallpaperPlayer.setPreviewMode(false);
+        if (grid == null || adapter == null || adapter.appCount() == 0) return;
+        int position = Math.max(0, Math.min(lastFocused, adapter.appCount() - 1));
+        RecyclerView.ViewHolder holder = grid.findViewHolderForAdapterPosition(position);
+        View card = holder == null ? null : holder.itemView.findViewById(R.id.card);
+        if (card == null) return;
+        Rect r = tileRect;
+        r.set(0, 0, card.getWidth(), card.getHeight());
+        root.offsetDescendantRectToMyCoords(card, r);
+        if (dockRow && (singleRow || position < COLUMNS)) showHero(position, r.top);
+    }
 
     private void showHero(int position, float dockTopInRoot) {
         String label = adapter.labelAt(position);

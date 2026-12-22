@@ -255,6 +255,13 @@ final class WallpaperPlayer {
         holder.animate().alpha(away ? 0f : 1f).setDuration(away ? 150 : 300).start();
     }
 
+    void setPreviewMode(boolean preview) {
+        if (caption == null) return;
+        View holder=(View)caption.getParent();
+        holder.animate().cancel(); holder.setAlpha(preview?0f:(captionAway?0f:1f));
+        if (preview) caption.setVisibility(View.INVISIBLE); else caption.setVisibility(View.VISIBLE);
+    }
+
     /** The displayed picture's name, faded across a change; a picture without a name hides the caption. */
     private void showCaption(boolean fade) {
         if (caption == null) return;

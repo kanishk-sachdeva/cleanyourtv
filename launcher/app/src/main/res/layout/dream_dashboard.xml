@@ -1,0 +1,300 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Dashboard screensaver (ClockDream): weather + air quality, analog clock, Unsplash panel. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#FF05070A">
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/dream_glow"
+        android:importantForAccessibility="no" />
+
+    <LinearLayout
+        android:id="@+id/dreamColumns"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="horizontal"
+        android:padding="24dp">
+
+        <!-- Left: weather + air quality -->
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="0.30"
+            android:layout_marginEnd="16dp"
+            android:orientation="vertical">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1.55"
+                android:orientation="vertical"
+                android:background="@drawable/dream_card_bg"
+                android:padding="18dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="WEATHER · BRAMPTON"
+                    android:textColor="#8FB7C9"
+                    android:textSize="10sp"
+                    android:letterSpacing="0.2"
+                    android:fontFamily="@string/font_medium" />
+
+                <TextView
+                    android:id="@+id/wxTemp"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:text="--°C"
+                    android:textColor="#FFF4F8FF"
+                    android:textSize="58sp"
+                    android:includeFontPadding="false"
+                    android:letterSpacing="-0.03"
+                    android:fontFamily="@string/font_light" />
+
+                <TextView
+                    android:id="@+id/wxCond"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:text="Loading..."
+                    android:textColor="#7FE8D8"
+                    android:textSize="15sp"
+                    android:fontFamily="@string/font_medium" />
+
+                <TextView
+                    android:id="@+id/wxHiLo"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="H --°   L --°"
+                    android:textColor="#A6FFFFFF"
+                    android:textSize="12sp"
+                    android:fontFamily="@string/font_regular" />
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:layout_marginTop="12dp"
+                    android:layout_marginBottom="10dp"
+                    android:background="#1FFFFFFF" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="RAIN"
+                            android:textColor="#75FFFFFF"
+                            android:textSize="9sp"
+                            android:letterSpacing="0.16"
+                            android:fontFamily="@string/font_medium" />
+                        <TextView
+                            android:id="@+id/wxRain"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:text="--%"
+                            android:textColor="#F2FFFFFF"
+                            android:textSize="14sp"
+                            android:fontFamily="@string/font_medium" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="SUNRISE"
+                            android:textColor="#75FFFFFF"
+                            android:textSize="9sp"
+                            android:letterSpacing="0.16"
+                            android:fontFamily="@string/font_medium" />
+                        <TextView
+                            android:id="@+id/wxSunrise"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:text="--"
+                            android:textColor="#F2FFFFFF"
+                            android:textSize="14sp"
+                            android:fontFamily="@string/font_medium" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="SUNSET"
+                            android:textColor="#75FFFFFF"
+                            android:textSize="9sp"
+                            android:letterSpacing="0.16"
+                            android:fontFamily="@string/font_medium" />
+                        <TextView
+                            android:id="@+id/wxSunset"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:text="--"
+                            android:textColor="#F2FFFFFF"
+                            android:textSize="14sp"
+                            android:fontFamily="@string/font_medium" />
+                    </LinearLayout>
+                </LinearLayout>
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:layout_marginTop="14dp"
+                android:orientation="vertical"
+                android:background="@drawable/dream_card_bg"
+                android:padding="16dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="AIR QUALITY"
+                    android:textColor="#8FB7C9"
+                    android:textSize="10sp"
+                    android:letterSpacing="0.2"
+                    android:fontFamily="@string/font_medium" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/aqiValue"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="--"
+                        android:textColor="#FFF4F8FF"
+                        android:textSize="42sp"
+                        android:includeFontPadding="false"
+                        android:fontFamily="@string/font_light" />
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:layout_marginStart="14dp"
+                        android:orientation="vertical">
+                        <TextView
+                            android:id="@+id/aqiLabel"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="--"
+                            android:textColor="#7FE8D8"
+                            android:textSize="16sp"
+                            android:fontFamily="@string/font_medium" />
+                        <TextView
+                            android:id="@+id/aqiPm"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:text="PM2.5 -- µg/m³"
+                            android:textColor="#A6FFFFFF"
+                            android:textSize="11sp"
+                            android:fontFamily="@string/font_regular" />
+                    </LinearLayout>
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Centre: analog clock -->
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="0.34"
+            android:layout_marginEnd="16dp"
+            android:orientation="vertical"
+            android:gravity="center"
+            android:background="@drawable/dream_card_bg"
+            android:padding="14dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="BEDROOM · LIVE"
+                android:textColor="#8FB7C9"
+                android:textSize="10sp"
+                android:letterSpacing="0.22"
+                android:fontFamily="@string/font_medium" />
+
+            <com.gathin.tvhome.DreamClockView
+                android:id="@+id/dreamClock"
+                android:layout_width="240dp"
+                android:layout_height="240dp"
+                android:layout_marginTop="8dp" />
+
+            <TextView
+                android:id="@+id/dreamDate"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:text="TUE 00"
+                android:textColor="#FFE6EEF8"
+                android:textSize="18sp"
+                android:letterSpacing="0.24"
+                android:fontFamily="@string/font_medium" />
+        </LinearLayout>
+
+        <!-- Right: photo panel -->
+        <FrameLayout
+            android:id="@+id/dreamPhotoCard"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="0.36"
+            android:background="@drawable/dream_card_bg"
+            android:clipToOutline="true">
+
+            <ImageView
+                android:id="@+id/dreamPhoto"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:scaleType="centerCrop"
+                android:background="#FF0B1016"
+                android:contentDescription="@null" />
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="@drawable/dream_photo_tint"
+                android:importantForAccessibility="no" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="bottom|start"
+                android:layout_margin="14dp"
+                android:text="UNSPLASH"
+                android:textColor="#CCFFFFFF"
+                android:textSize="9sp"
+                android:letterSpacing="0.24"
+                android:fontFamily="@string/font_medium" />
+        </FrameLayout>
+    </LinearLayout>
+</FrameLayout>

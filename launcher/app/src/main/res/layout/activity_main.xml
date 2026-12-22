@@ -370,6 +370,13 @@
                     android:nextFocusDown="@+id/grid" />
 
                 <TextView
+                    android:id="@+id/btnContinue"
+                    style="@style/TopButton"
+                    android:text="@string/recent_pill"
+                    android:drawableStart="@drawable/ic_continue"
+                    android:nextFocusDown="@+id/grid" />
+
+                <TextView
                     android:id="@+id/btnVpn"
                     style="@style/TopButton"
                     android:visibility="gone"
